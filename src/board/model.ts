@@ -78,7 +78,8 @@ export const row = (id: string, t: Task): Row => ({
 });
 
 const byId = (a: Row, b: Row) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-const OTHER = "~other";
+/** The group key of tasks no workflow made: where directly added items land. */
+export const OTHER = "~other";
 
 /** Tasks grouped by the workflow that made them, by name; ad-hoc tasks last. */
 export function groups(view: View): Group[] {
@@ -153,3 +154,33 @@ export const newItems = (view: View) =>
   Object.entries(view.suggestions)
     .filter(([, s]) => s.kind === "create" && s.status === "pending")
     .map(([id, s]) => ({ id, ...s }));
+
+/** What the task host accepts as a new task's ID: one stream-key segment. */
+export const TASK_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+/** A new task's ID from its title: lower-case words joined by "-", unique among `taken`. */
+export function newTaskId(title: string, taken: Iterable<string>): string {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 56).replace(/-+$/, "") || "item";
+  const used = new Set(taken);
+  let id = base;
+  for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+export type Timing = { schedule: null; due_ms: number | null };
+
+const localEndOfDay = (y: number, m: number, d: number) => new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+
+/**
+ * A due date as the ledger's timing: an empty date is unscheduled; `YYYY-MM-DD`
+ * is due at the end of that day (local time by default). Anything else is null.
+ */
+export function dueTiming(date: string, endOfDay = localEndOfDay): Timing | null {
+  if (date === "") return { schedule: null, due_ms: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number);
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+  return { schedule: null, due_ms: endOfDay(y, mo, d) };
+}

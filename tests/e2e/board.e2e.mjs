@@ -71,6 +71,45 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("placeholder")), "Search items");
   step("search filters rows and keeps focus while typing");
 
+  await page.getByPlaceholder("Search items").fill("");
+
+  // An operator with an enrolled key adds an item: signed TaskCreatedV1, ID from the title.
+  await page.getByRole("button", { name: "New item" }).click();
+  const form = page.getByRole("form", { name: "New item" });
+  await form.getByLabel("Title").fill("Order shipping labels");
+  await form.getByLabel("Due").fill("2026-12-10");
+  await form.getByLabel("Description").fill("Two rolls, thermal.");
+  await form.getByRole("button", { name: "Add to board" }).click();
+  await page.locator('tr[data-id="order-shipping-labels"]').waitFor();
+  const made = submitted.at(-1);
+  assert.equal(made.type, "TaskCreatedV1");
+  assert.equal(made.payload.task_id, "order-shipping-labels");
+  assert.equal(made.payload.title, "Order shipping labels");
+  assert.equal(made.payload.description, "Two rolls, thermal.");
+  assert.equal(made.payload.timing.schedule, null);
+  assert.equal(new Date(made.payload.timing.due_ms).getDate(), 10);
+  assert.equal(await form.count(), 0);
+  assert.equal(await page.locator('tr[data-id="order-shipping-labels"] .status-cell').innerText(), "New");
+  step("the New item form signs TaskCreatedV1 and the item lands in Other tasks");
+
+  // Quick add, with a taken title: the ID gets a suffix, and no due date means unscheduled.
+  await page.getByRole("textbox", { name: "Add item" }).fill("Order shipping labels");
+  await page.getByRole("textbox", { name: "Add item" }).press("Enter");
+  await page.locator('tr[data-id="order-shipping-labels-2"]').waitFor();
+  assert.deepEqual(submitted.at(-1).payload.timing, { schedule: null, due_ms: null });
+  assert.equal(submitted.at(-1).payload.description, undefined);
+  assert.equal(await page.getByRole("textbox", { name: "Add item" }).inputValue(), "");
+  if (shots) await page.screenshot({ path: `${shots}/board-added.png` });
+  step("quick add signs an unscheduled item with a unique ID");
+
+  // Without an enrolled key nothing offers to add.
+  await fetch(`${base}/__enrolment`, { method: "POST", body: JSON.stringify({ status: "pending" }) });
+  await page.reload();
+  await page.getByText("Quote the pallet order").waitFor();
+  assert.ok(await page.getByRole("button", { name: "New item" }).isDisabled());
+  assert.equal(await page.getByRole("textbox", { name: "Add item" }).count(), 0);
+  step("adding is offered only to an enrolled operator key");
+
   assert.deepEqual(errors, []);
   step("no page errors");
 } finally {

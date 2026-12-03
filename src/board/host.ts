@@ -184,6 +184,15 @@ export const act = (
     payload: { task_id: taskId, ...fields, ...seen },
   });
 
+export type NewTask = { task_id: string; title: string; timing: { schedule: null; due_ms: number | null }; description?: string };
+
+/**
+ * Add a task to the board's inbox (`TaskCreatedV1`). The ledger admits it only
+ * under the person's operator grant, with a free ID, a title and valid timing.
+ */
+export const createTask = (scope: Scope, signer: Signer, task: NewTask) =>
+  signed(scope, signer, { action: "create", ...task }, { type: "TaskCreatedV1", payload: { ...task } });
+
 /** Accept or decline a suggested new task. */
 export const decide = (
   scope: Scope,

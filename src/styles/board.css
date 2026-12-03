@@ -112,3 +112,19 @@ button.primary { background: var(--brand); border-color: var(--brand); color: #f
   .workspace { padding: 1rem; }
   table thead { display: none; }
 }
+
+/* Adding items: operator-only, signed like every other move. */
+.toolbar .new-item { order: -1; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; }
+.new-item-form {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.75rem 1rem;
+  padding: 1rem; margin: 0 0 1.25rem; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+}
+.new-item-form label { display: grid; gap: 0.3rem; font-weight: 600; font-size: 0.85rem; }
+.new-item-form input, .new-item-form textarea, .quick-add input {
+  font: inherit; font-weight: 400; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 8px;
+}
+.new-item-form .wide { grid-column: 1 / -1; }
+.new-item-form .actions { display: flex; gap: 0.5rem; }
+.new-item-form p { margin: 0; }
+.quick-add input { width: 100%; border-style: dashed; background: transparent; }
+.quick-add input:focus { border-style: solid; background: #fff; }

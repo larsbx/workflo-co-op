@@ -24,6 +24,7 @@ npm run test:e2e   # the board in Chromium against a mock task host
 | Status | The signed task lifecycle: New → Proposed → Queued → Ready → Working on it → Done (or Cancelled) |
 | Subitems | Task todos |
 | Suggested items | Pending "create" suggestions, accepted or declined |
+| New item | A task created directly (`TaskCreatedV1`) in the inbox, under "Other tasks" |
 
 Status isn't a free field. The status menu offers only what the host says comes
 next (its own `nextStep` / `otherSteps`), and steps that need an upload or
@@ -32,6 +33,14 @@ decoded and checked to be exactly the command asked for, including the task
 version you were looking at, and then signed with this browser's non-extractable
 Ed25519 device key. A device key has to be enrolled in the task host before the
 ledger accepts what it signs.
+
+Adding items is for operators only. **New item** and the **+ Add item** row
+appear only when you hold an operator grant on the board and this browser's key
+is enrolled, since that's exactly what the ledger checks. The item's ID comes
+from its title (`order-shipping-labels`, then `-2`…), and a due date means the
+end of that day in local time. The host needs biz-kit's `create` command
+action, which landed with this feature. Without it the host answers
+`bad_action` and nothing is signed.
 
 ### Same origin
 

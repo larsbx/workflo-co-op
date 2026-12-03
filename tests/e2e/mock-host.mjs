@@ -3,7 +3,8 @@
 // checkout), with a scripted feed and command endpoints. Commands are prepared
 // with the real CBOR encoder, so the page's decode-check-sign path is the
 // production one. `fix-sign`'s propose is deliberately tampered: the page must
-// refuse to sign it.
+// refuse to sign it. `create` adds a task to the inbox, as the host does under an
+// operator grant; POST /__enrolment {status} sets what the device check answers.
 //
 //   BIZKIT_APP_DIR=…/biz-kit/apps/task_host/priv/static/app node tests/e2e/mock-host.mjs
 import http from "node:http";
@@ -45,7 +46,8 @@ const tasks = {
   "group-buy-tape": task({ state: "inbox", title: "Join the packing-tape group buy", last_event_id: ulid(now - 5 * 3_600_000), timing: { schedule: null, due_ms: now + DAY } }),
   "old-idea": task({ state: "cancelled", title: "Second forklift", version: 3, last_event_id: ulid(now - 9 * DAY) }),
 };
-const changes = [
+// The feed's first frame: the tasks as they stand now, plus the fixed entities.
+const snapshot = () => [
   ...Object.entries(tasks).map(([id, value]) => ({ kind: "tasks", id, value })),
   { kind: "workflows", id: "sales/orders", value: { name: "Pallet orders" } },
   { kind: "suggestions", id: "sug-1", value: { kind: "create", status: "pending", principal_id: "p-assistant", change: { title: "Order shipping labels" } } },
@@ -56,8 +58,20 @@ const held = new Map();
 export const submitted = [];
 const feeds = new Set();
 let seq = 1;
+let enrolment = "enrolled";
 
-function prepare(body, scope) {
+const push = (frame) => {
+  for (const res of feeds) res.write(`event: changes\nid: ${++seq}\ndata: ${JSON.stringify(frame)}\n\n`);
+};
+
+// What the host holds for a direct create: the person's fields plus the grant it rests on.
+const created = ({ action, key_id, ...task }, tenant_id, project_id) => ({
+  type: "TaskCreatedV1",
+  payload: { tenant_id, project_id, ...task, principal_id: "p-amina", authorization_event_id: "grant-1", lifecycle_version: 1 },
+});
+
+function prepare(body, scope, tenant, project) {
+  if (body.action === "create") return hold(body, created(body, tenant, project), scope);
   const { action, key_id, task_id, ...fields } = body;
   const t = tasks[task_id];
   const seen = action === "complete_todo"
@@ -68,20 +82,26 @@ function prepare(body, scope) {
   const core = body.suggestion_event_id
     ? { type: body.decision === "decline" ? "TaskSuggestionDeclinedV1" : "TaskCreatedV1", payload: { suggestion_event_id: body.suggestion_event_id } }
     : { type: types[action], payload };
+  return hold(body, core, scope);
+}
+
+function hold(body, core, scope) {
   const id = `held-${held.size + 1}`;
-  const bytes = b64url(encode({ ...core, chapter_id: scope, signers: [{ key_id }] }));
+  const bytes = b64url(encode({ ...core, chapter_id: scope, signers: [{ key_id: body.key_id }] }));
   held.set(id, { body, core, bytes });
   return { id, type: core.type, payload: core.payload, signing_bytes: bytes, expires_at: now + 60_000 };
 }
 
 function apply({ body }) {
   const t = tasks[body.task_id];
-  if (body.action === "complete_todo") {
+  if (body.action === "create") {
+    const { task_id, title, timing, description = null } = body;
+    tasks[task_id] = task({ state: "inbox", title, timing, description, last_event_id: ulid(now) });
+  } else if (body.action === "complete_todo") {
     const todos = t.todos.map((x) => (x.id === body.todo_id ? { ...x, state: "completed", version: x.version + 1 } : x));
     tasks[body.task_id] = { ...t, todos, version: t.version + 1 };
-    const frame = { changes: [{ kind: "tasks", id: body.task_id, value: tasks[body.task_id] }] };
-    for (const res of feeds) res.write(`event: changes\nid: ${++seq}\ndata: ${JSON.stringify(frame)}\n\n`);
-  }
+  } else return;
+  push({ changes: [{ kind: "tasks", id: body.task_id, value: tasks[body.task_id] }] });
 }
 
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
@@ -99,17 +119,18 @@ export const server = http.createServer(async (req, res) => {
     if (p === "/auth/me") return send(res, 200, { principal: "p-amina" });
     if (p === "/api/v1/projects") return send(res, 200, { projects: [{ chapter_id: "detroit", tenant_id: "eastside", project_id: "pallets", name: "Eastside pallet co" }, { chapter_id: "detroit", tenant_id: "eastside", project_id: "yard", name: "Shared yard" }] });
     if (p === "/__submitted") return send(res, 200, submitted);
-    const m = p.match(/^\/api\/v1\/chapters\/([^/]+)\/tenants\/[^/]+\/projects\/([^/]+)\/(.*)$/);
-    if (m && m[3].startsWith("devices/")) return send(res, 200, { status: "enrolled" });
-    if (m && m[3] === "feed") {
+    if (p === "/__enrolment" && req.method === "POST") return send(res, 200, ({ status: enrolment } = await readBody(req)));
+    const m = p.match(/^\/api\/v1\/chapters\/([^/]+)\/tenants\/([^/]+)\/projects\/([^/]+)\/(.*)$/);
+    if (m && m[4].startsWith("devices/")) return send(res, 200, { status: enrolment });
+    if (m && m[4] === "feed") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-      const frame = m[2] === "pallets" ? { changes } : { changes: [] };
+      const frame = m[3] === "pallets" ? { changes: snapshot() } : { changes: [] };
       res.write(`event: changes\nid: ${seq}\ndata: ${JSON.stringify(frame)}\n\n`);
       feeds.add(res);
       req.on("close", () => feeds.delete(res));
       return;
     }
-    if (m && m[3] === "commands" && req.method === "POST") return send(res, 201, prepare(await readBody(req), m[1]));
+    if (m && m[4] === "commands" && req.method === "POST") return send(res, 201, prepare(await readBody(req), m[1], m[2], m[3]));
     const s = p.match(/^\/api\/v1\/commands\/(.+)$/);
     if (s && req.method === "POST") {
       const h = held.get(s[1]);

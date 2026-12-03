@@ -21,6 +21,7 @@ type State = Readonly<{
   open: string | null;
   menu: Menu;
   busy: boolean;
+  adding: boolean;
   message: { text: string; error: boolean } | null;
 }>;
 
@@ -38,10 +39,18 @@ let state: State = {
   open: null,
   menu: null,
   busy: false,
+  adding: false,
   message: null,
 };
 let root: HTMLElement;
 let unfollow: (() => void) | null = null;
+
+// What someone is typing into the add-item fields. Kept out of `state` so a
+// feed frame's re-render puts it back instead of wiping it.
+const draft = { title: "", date: "", description: "", quick: "" };
+type DraftKey = keyof typeof draft;
+const drafted = (key: DraftKey, attrs: Attrs = {}) =>
+  ({ ...attrs, dataset: { keep: key }, value: draft[key], oninput: (e: Event) => (draft[key] = (e.target as HTMLInputElement).value) });
 
 const set = (patch: Partial<State>) => {
   state = { ...state, ...patch };
@@ -73,18 +82,57 @@ const pill = (s: M.State, attrs: Attrs = {}) =>
 
 // -- actions --------------------------------------------------------------------
 
-async function run(what: () => Promise<{ global_seq: number }>) {
-  if (state.busy) return;
+async function run(what: () => Promise<{ global_seq: number }>): Promise<boolean> {
+  if (state.busy) return false;
   set({ busy: true, menu: null, message: { text: "Signing…", error: false } });
   try {
     const r = await what();
     set({ busy: false, message: { text: `Recorded on the ledger at #${r.global_seq}.`, error: false } });
+    return true;
   } catch (e) {
     set({ busy: false, message: { text: (e as Error).message, error: true } });
+    return false;
   }
 }
 
 const canSign = () => state.signer && state.enrolled === "enrolled" && state.scope && !state.busy;
+
+// Adding needs exactly what signing does: this browser's key enrolled under the
+// person's operator grant for the board, the authority the ledger checks.
+const notAllowed = "Adding items needs an operator grant on this board, with this browser's key enrolled.";
+
+/** Add a task to the board's inbox. Returns whether the ledger recorded it. */
+async function addItem(title: string, date: string, description: string) {
+  const timing = M.dueTiming(date);
+  if (!title.trim()) return set({ message: { text: "An item needs a title.", error: true } }), false;
+  if (!timing) return set({ message: { text: "That due date isn't a date.", error: true } }), false;
+  if (!canSign()) return set({ message: { text: notAllowed, error: true } }), false;
+  const task_id = M.newTaskId(title, Object.keys(state.view!.tasks));
+  return run(() =>
+    H.createTask(state.scope!, state.signer!, {
+      task_id,
+      title: title.trim(),
+      timing,
+      ...(description.trim() ? { description: description.trim() } : {}),
+    }),
+  );
+}
+
+async function submitNewItem(e: Event) {
+  e.preventDefault();
+  if (await addItem(draft.title, draft.date, draft.description)) {
+    Object.assign(draft, { title: "", date: "", description: "" });
+    set({ adding: false });
+  }
+}
+
+async function quickAdd(e: Event) {
+  e.preventDefault();
+  if (await addItem(draft.quick, "", "")) {
+    draft.quick = "";
+    render();
+  }
+}
 
 async function openMenu(taskId: string) {
   if (state.menu?.taskId === taskId) return set({ menu: null });
@@ -144,6 +192,17 @@ function toolbar() {
   return h(
     "div",
     { class: "toolbar" },
+    h(
+      "button",
+      {
+        class: "primary new-item",
+        disabled: !canSign(),
+        title: canSign() ? "" : notAllowed,
+        "aria-expanded": String(state.adding),
+        onclick: () => set({ adding: !state.adding }),
+      },
+      "New item",
+    ),
     h(
       "div",
       { class: "tabs", role: "tablist" },
@@ -220,6 +279,39 @@ function batteryBar(rows: M.Row[]) {
   );
 }
 
+function newItemForm() {
+  if (!state.adding) return null;
+  return h(
+    "form",
+    { class: "new-item-form", "aria-label": "New item", onsubmit: submitNewItem },
+    h("label", {}, "Title", h("input", drafted("title", { name: "title", required: true, placeholder: "What needs doing?" }))),
+    h("label", {}, "Due", h("input", drafted("date", { name: "date", type: "date" }))),
+    h("label", { class: "wide" }, "Description", h("textarea", drafted("description", { name: "description", rows: 2 }))),
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { class: "primary", type: "submit", disabled: !canSign() }, "Add to board"),
+      h("button", { type: "button", onclick: () => set({ adding: false }) }, "Cancel"),
+    ),
+    h("p", { class: "muted small wide" }, "It's added to Other tasks as New. Governance still has to define what done means before it can be queued."),
+  );
+}
+
+const quickAddRow = () =>
+  h(
+    "tfoot",
+    {},
+    h(
+      "tr",
+      {},
+      h(
+        "td",
+        { colspan: "6" },
+        h("form", { class: "quick-add", onsubmit: quickAdd }, h("input", drafted("quick", { name: "quick", placeholder: "+ Add item", "aria-label": "Add item" }))),
+      ),
+    ),
+  );
+
 const HEAD = ["Item", "Status", "Due", "Todos", "Started by", "Updated"];
 
 function groupTable(g: M.Group, i: number) {
@@ -261,6 +353,7 @@ function groupTable(g: M.Group, i: number) {
             ),
           ),
         ),
+        g.key === M.OTHER && canSign() && quickAddRow(),
       ),
     !collapsed && batteryBar(rows),
   );
@@ -404,9 +497,10 @@ function render() {
       banner(),
       state.message && h("p", { class: `status ${state.message.error ? "error" : ""}`, role: "status" }, state.message.text),
       state.scope && state.view && toolbar(),
+      state.scope && state.view && newItemForm(),
       state.scope && state.view && incoming(),
       state.scope && state.view && (state.mode === "table" ? h("div", {}, ...groups.map(groupTable)) : kanban(rows)),
-      state.scope && state.view && rows.length === 0 && h("p", { class: "empty" }, "No items yet. Accept a suggestion or run a workflow to add some."),
+      state.scope && state.view && rows.length === 0 && h("p", { class: "empty" }, "No items yet. Add one, accept a suggestion or run a workflow."),
       !state.scope && state.me && h("p", { class: "empty" }, "Choose a board on the left."),
     ),
     ...[panel()].filter((x): x is HTMLElement => x !== null),

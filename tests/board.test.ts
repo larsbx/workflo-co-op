@@ -154,3 +154,23 @@ test("waiting and evidence steps can't be signed from the board", () => {
 test("new items are pending create suggestions only", () => {
   assert.deepEqual(newItems(view).map((s) => s.id), ["s1"]);
 });
+
+test("newTaskId slugs the title, stays one stream segment, and avoids taken IDs", async () => {
+  const { newTaskId, TASK_ID } = await import("../src/board/model.ts");
+  assert.equal(newTaskId("Order shipping labels!", []), "order-shipping-labels");
+  assert.equal(newTaskId("Order shipping labels", ["order-shipping-labels", "order-shipping-labels-2"]), "order-shipping-labels-3");
+  assert.equal(newTaskId("  ***  ", []), "item");
+  assert.equal(newTaskId("Ünïcode / paths", []), "n-code-paths");
+  const long = newTaskId("x".repeat(300), []);
+  assert.ok(long.length <= 60);
+  for (const id of [long, newTaskId("a/b", []), newTaskId("-lead", [])]) assert.match(id, TASK_ID);
+});
+
+test("dueTiming: no date is unscheduled; a date is due at the end of that day", async () => {
+  const { dueTiming } = await import("../src/board/model.ts");
+  const utc = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d, 23, 59, 59, 999);
+  assert.deepEqual(dueTiming("", utc), { schedule: null, due_ms: null });
+  assert.deepEqual(dueTiming("2026-12-10", utc), { schedule: null, due_ms: Date.UTC(2026, 11, 10, 23, 59, 59, 999) });
+  assert.equal(dueTiming("10/12/2026", utc), null);
+  assert.equal(dueTiming("2026-02-30", utc), null);
+});
