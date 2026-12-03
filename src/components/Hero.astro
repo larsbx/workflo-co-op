@@ -1,0 +1,16 @@
+---
+import MockBoard from "./MockBoard.astro";
+import { hero } from "../data/site";
+---
+<section class="hero">
+  <div>
+    <p class="eyebrow">{hero.eyebrow}</p>
+    <h1>{hero.title}</h1>
+    <p class="lede">{hero.lede}</p>
+    <div class="ctas">
+      <a class="btn primary" href={hero.primary.href}>{hero.primary.label}</a>
+      <a class="btn" href={hero.secondary.href}>{hero.secondary.label}</a>
+    </div>
+  </div>
+  <MockBoard />
+</section>

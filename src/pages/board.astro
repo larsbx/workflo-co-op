@@ -1,0 +1,21 @@
+---
+// The member businesses' work board: a lens on the biz-kit task host's ledger.
+// Served from the same origin as the task host (see astro.config.mjs, README).
+import "../styles/board.css";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Boards · Workflo</title>
+  </head>
+  <body>
+    <div id="board" class="app"></div>
+    <script>
+      import { start } from "../board/ui";
+      start(document.getElementById("board")!);
+    </script>
+  </body>
+</html>

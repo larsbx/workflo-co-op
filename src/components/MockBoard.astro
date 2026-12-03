@@ -1,0 +1,20 @@
+---
+import { status, type State } from "../board/model";
+import { sampleBoard } from "../data/site";
+---
+<figure class="mock" aria-label="An example Workflo board">
+  <div class="mock-top"><span class="logo"></span><strong>{sampleBoard.name}</strong><span class="mock-live">Live</span></div>
+  <p class="mock-group">{sampleBoard.group}</p>
+  <div class="mock-rows">
+    {sampleBoard.rows.map((r) => (
+      <div class="mock-row">
+        <span>{r.title}</span>
+        <span class={`pill tone-${status[r.state as State].tone}`}>{status[r.state as State].label}</span>
+        <span class="mock-todos">{r.todos}</span>
+      </div>
+    ))}
+  </div>
+  <div class="mock-battery">
+    {sampleBoard.rows.map((r) => <span class={`tone-${status[r.state as State].tone}`}></span>)}
+  </div>
+</figure>

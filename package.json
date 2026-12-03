@@ -6,12 +6,19 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "astro build && node --test \"tests/**/*.test.ts\""
+    "check": "astro check",
+    "test": "astro build && node --test \"tests/**/*.test.ts\"",
+    "test:e2e": "astro build && node tests/e2e/board.e2e.mjs"
   },
   "dependencies": {
     "astro": "^7.4.14"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^22.20.7",
+    "typescript": "^6.0.3"
   }
 }

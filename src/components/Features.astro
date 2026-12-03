@@ -1,0 +1,11 @@
+---
+import { features } from "../data/site";
+---
+<section class="features" aria-label="What Workflo does">
+  {features.map((f, i) => (
+    <article class={`feature accent-${i}`}>
+      <h3>{f.title}</h3>
+      <p>{f.body}</p>
+    </article>
+  ))}
+</section>

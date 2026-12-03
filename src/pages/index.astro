@@ -1,21 +1,27 @@
 ---
 import Base from "../layouts/Base.astro";
+import Hero from "../components/Hero.astro";
+import Features from "../components/Features.astro";
 import JoinSteps from "../components/JoinSteps.astro";
 import Payments from "../components/Payments.astro";
 import { launchNotice } from "../data/membership";
 ---
 <Base
   title="Workflo: a producer co-op for businesses"
-  description="How producing businesses join Workflo, and what membership costs."
+  description="Shared work boards and at-cost services, owned by the businesses that use them."
 >
-  <header>
-    <p class="brand">Workflo</p>
-    <h1>A co-op owned by the businesses that use it</h1>
-    <p class="lede">Shared dispatch, logistics, purchasing and a members' marketplace, all at cost.</p>
-  </header>
+  <nav class="nav">
+    <a class="brand" href="/"><span class="logo"></span>Workflo</a>
+    <a href="#joining">Joining</a>
+    <a href="#payments">Membership</a>
+    <a class="btn primary small" href="/board">Open boards</a>
+  </nav>
   <aside class="notice" role="note">{launchNotice}</aside>
+  <Hero />
+  <Features />
   <main>
     <JoinSteps />
     <Payments />
   </main>
+  <footer class="foot"><span class="logo"></span> Workflo · a producer co-op in formation</footer>
 </Base>

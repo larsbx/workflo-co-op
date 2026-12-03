@@ -1,0 +1,40 @@
+/* Workflo design tokens: shared by the public site and the board. */
+:root {
+  --ink: #18202f;
+  --muted: #667085;
+  --line: #e4e7ee;
+  --surface: #ffffff;
+  --canvas: #f5f6fa;
+  --brand: #3b5bfd;
+  --brand-ink: #2238c4;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 4px 16px rgb(16 24 40 / 6%);
+
+  --slate: #8a94a6;
+  --violet: #8b5cf6;
+  --blue: #3b82f6;
+  --teal: #14b8a6;
+  --amber: #f59e0b;
+  --green: #22c55e;
+  --rose: #e11d48;
+
+  font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+}
+.tone-slate { --tone: var(--slate); }
+.tone-violet { --tone: var(--violet); }
+.tone-blue { --tone: var(--blue); }
+.tone-teal { --tone: var(--teal); }
+.tone-amber { --tone: var(--amber); }
+.tone-green { --tone: var(--green); }
+.tone-rose { --tone: var(--rose); }
+.pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0.2rem 0.7rem; border-radius: 999px; border: 0;
+  background: var(--tone, var(--slate)); color: #fff;
+  font: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap;
+}
+.logo {
+  display: inline-block; width: 1.4rem; height: 1.4rem; border-radius: 6px;
+  background: conic-gradient(var(--violet) 0 25%, var(--amber) 0 50%, var(--green) 0 75%, var(--blue) 0);
+}

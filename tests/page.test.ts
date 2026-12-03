@@ -10,7 +10,7 @@ const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"
 const text = html
   .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "")
   .replace(/<[^>]+>/g, " ")
-  .replace(/&#(x?)([0-9a-f]+);/gi, (_, hex, n) => String.fromCodePoint(parseInt(n, hex ? 16 : 10)))
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_: string, hex: string, n: string) => String.fromCodePoint(parseInt(n, hex ? 16 : 10)))
   .replace(/&quot;/g, '"').replace(/&amp;/g, "&")
   .replace(/&nbsp;|\s+/g, " ");
 
