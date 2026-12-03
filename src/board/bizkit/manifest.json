@@ -1,0 +1,9 @@
+{
+  "source": "larsbx/biz-kit apps/task_host/priv/static/app",
+  "commit": "ed9646bc6618270c3fa0a72a47915a8e5fd6032e",
+  "files": {
+    "view.js": "cb5b3e06f11efbf7924cfe6620cd5e17341904894b4d93b08c61eec953db74af",
+    "device.js": "89e4633bb0be24c0b6f192db9ba3795a82b5c99c516aee4c6ea2b9604048fce2",
+    "cbor.js": "27dc6430e6c94997f9b3c575759f66fee67e91791130992307fc81421603e3e8"
+  }
+}

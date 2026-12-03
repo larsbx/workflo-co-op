@@ -1,4 +1,4 @@
-// End-to-end: the built board against the mock task host (real host modules).
+// End-to-end: the built board against the mock task host.
 //   npm run build && node tests/e2e/board.e2e.mjs [screenshot-dir]
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -48,10 +48,12 @@ try {
   step("completing a subitem signs it and the feed updates the panel");
   if (shots) await page.screenshot({ path: `${shots}/board-panel.png` });
 
-  // The signature verifies under this browser's device key.
+  // The signature verifies under the key in the task host's own key store
+  // ("bizkit" in IndexedDB): the board signs with the same device key as the host page.
   const verified = await page.evaluate(async ({ sig, bytes }) => {
-    const device = await import("/app/device.js");
-    const pair = await device.load();
+    const ask = (req) => new Promise((ok, no) => ((req.onsuccess = () => ok(req.result)), (req.onerror = () => no(req.error))));
+    const db = await ask(indexedDB.open("bizkit"));
+    const pair = await ask(db.transaction("keys").objectStore("keys").get("device"));
     const b = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
     return crypto.subtle.verify({ name: "Ed25519" }, pair.publicKey, b(sig), b(bytes));
   }, { sig: submitted[0].signature, bytes: submitted[0].signing_bytes });

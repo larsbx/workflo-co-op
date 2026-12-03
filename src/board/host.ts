@@ -3,25 +3,24 @@
 //
 // Workflo is served from the same origin as the task host (a reverse proxy in
 // production, Vite's proxy in development: astro.config.mjs). That is what lets
-// it use the host's sign-in cookie, and import the host's own client modules at
-// runtime instead of copying them: one implementation of the feed view, the
-// lifecycle's next step, CBOR decoding and device signing.
+// it use the host's sign-in cookie and share the host's device key.
+//
+// The feed view, the lifecycle's next step, CBOR decoding and device signing
+// are the host's own browser modules, vendored unchanged in ./bizkit
+// (scripts/vendor-bizkit.mjs; tests/vendor.test.ts catches edits and drift).
 //
 // Signing discipline (the host's own): decode what the server prepared, refuse
 // unless it is exactly the command asked for, then sign with this browser's
 // non-extractable device key. The ledger admits it only under the person's grant.
 
-import type { View, Step, OtherStep } from "./model";
+import type { View } from "./model";
+import * as v from "./bizkit/view.js";
+import * as device from "./bizkit/device.js";
+import * as cbor from "./bizkit/cbor.js";
 
 export type Scope = { chapter: string; tenant: string; project: string };
 export type Project = { chapter_id: string; tenant_id: string; project_id: string; name: string | null };
 type Pair = CryptoKeyPair;
-
-// Runtime modules served by the task host at /app (biz-kit apps/task_host/priv/static/app).
-const hostModule = (name: string) => import(/* @vite-ignore */ `/app/${name}.js`);
-const libs = Promise.all([hostModule("view"), hostModule("device"), hostModule("cbor")]).then(
-  ([view, device, cbor]) => ({ view, device, cbor }),
-);
 
 // The command type each lifecycle action prepares (mirrors the host's app.js).
 const stepTypes: Readonly<Record<string, string>> = {
@@ -70,7 +69,6 @@ export const projects = () =>
 
 /** This browser's device key; it must be enrolled (in the task host) before the ledger accepts what it signs. */
 export async function deviceKey(): Promise<{ pair: Pair; keyId: string } | null> {
-  const { device } = await libs;
   try {
     const pair: Pair = await device.load();
     return { pair, keyId: device.keyId(await device.publicKey(pair)) };
@@ -86,19 +84,16 @@ export const enrolment = (scope: Scope, keyId: string) =>
     .then((r) => r.status)
     .catch(() => "none" as const);
 
-export const emptyView = async (): Promise<View> => (await libs).view.emptyView();
+export const emptyView = async (): Promise<View> => v.emptyView();
 
 /** What the host says comes next for a task, and the other moves open to it. */
-export async function steps(taskId: string, view: View, me: string, keyId: string | null) {
-  const { view: v } = await libs;
-  return {
-    step: v.nextStep(taskId, view, me, keyId) as Step,
-    others: v.otherSteps(taskId, view) as OtherStep[],
-    todos: v.todoRows(view.tasks[taskId]) as Array<{ id: string; title: string; state: string; complete: boolean; drop: boolean }>,
-  };
-}
+export const steps = async (taskId: string, view: View, me: string, keyId: string | null) => ({
+  step: v.nextStep(taskId, view, me, keyId),
+  others: v.otherSteps(taskId, view),
+  todos: v.todoRows(view.tasks[taskId]),
+});
 
-export const newTodoId = async (title: string, todos: unknown[]) => (await libs).view.newTodoId(title, todos) as string;
+export const newTodoId = async (title: string, todos: unknown[]) => v.newTodoId(title, todos);
 
 /**
  * Follow the project's change feed. Calls `onView` with each new view and
@@ -113,14 +108,13 @@ export function follow(scope: Scope, onView: (v: View) => void, onLive: (live: b
   let stopped = false;
   let view: View | null = null;
 
-  const open = async () => {
-    const { view: v } = await libs;
+  const open = () => {
     view ??= v.emptyView();
     if (stopped) return;
     const f = (feed = new EventSource(`${projectPath(scope)}/feed?cursor=${cursor}`));
 
     f.addEventListener("changes", (event) => {
-      view = v.applyFrame(view, JSON.parse((event as MessageEvent).data));
+      view = v.applyFrame(view!, JSON.parse((event as MessageEvent).data));
       cursor = Number((event as MessageEvent).lastEventId);
       backoff = 1000;
       onView(view!);
@@ -152,7 +146,6 @@ type Expected = { type: string; payload: Record<string, unknown> };
 
 // Prepare, decode, check, sign, submit: the host's discipline, one command.
 async function signed(scope: Scope, { pair, keyId }: Signer, body: Record<string, unknown>, expected: Expected) {
-  const { view: v, device, cbor } = await libs;
   const prepared = await postJSON<{ id: string; signing_bytes: string }>(`${projectPath(scope)}/commands`, {
     ...body,
     key_id: keyId,

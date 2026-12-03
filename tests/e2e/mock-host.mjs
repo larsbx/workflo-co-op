@@ -1,21 +1,19 @@
-// A stand-in biz-kit task host for end-to-end runs: serves the built site and
-// the host's REAL browser modules (view.js, device.js, cbor.js from a biz-kit
-// checkout), with a scripted feed and command endpoints. Commands are prepared
-// with the real CBOR encoder, so the page's decode-check-sign path is the
+// A stand-in biz-kit task host for end-to-end runs: serves the built site with
+// a scripted feed and command endpoints. Commands are prepared with biz-kit's
+// own CBOR encoder (the vendored copy the board signs with), so the page's decode-check-sign path is the
 // production one. `fix-sign`'s propose is deliberately tampered: the page must
 // refuse to sign it. `create` adds a task to the inbox, as the host does under an
 // operator grant; POST /__enrolment {status} sets what the device check answers.
 //
-//   BIZKIT_APP_DIR=…/biz-kit/apps/task_host/priv/static/app node tests/e2e/mock-host.mjs
+//   node tests/e2e/mock-host.mjs
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { extname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { encode } from "../../src/board/bizkit/cbor.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "../../dist");
-const appDir = process.env.BIZKIT_APP_DIR ?? join(here, "../../../biz-kit/apps/task_host/priv/static/app");
-const { encode } = await import(pathToFileURL(join(appDir, "cbor.js")).href);
 const b64url = (bytes) => Buffer.from(bytes).toString("base64url");
 
 const DAY = 86_400_000;
@@ -115,7 +113,6 @@ export const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
   try {
-    if (p.startsWith("/app/")) return send(res, 200, await readFile(join(appDir, normalize(p.slice(5)).replace(/^(\.\.[/\\])+/, ""))), "text/javascript");
     if (p === "/auth/me") return send(res, 200, { principal: "p-amina" });
     if (p === "/api/v1/projects") return send(res, 200, { projects: [{ chapter_id: "detroit", tenant_id: "eastside", project_id: "pallets", name: "Eastside pallet co" }, { chapter_id: "detroit", tenant_id: "eastside", project_id: "yard", name: "Shared yard" }] });
     if (p === "/__submitted") return send(res, 200, submitted);

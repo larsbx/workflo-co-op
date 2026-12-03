@@ -42,14 +42,30 @@ end of that day in local time. The host needs biz-kit's `create` command
 action, which landed with this feature. Without it the host answers
 `bad_action` and nothing is signed.
 
+### biz-kit's browser modules, vendored
+
+The feed view, lifecycle steps, CBOR decoding and device signing are biz-kit's
+own (`apps/task_host/priv/static/app/{view,device,cbor}.js`), copied unchanged
+into `src/board/bizkit/` so there's one implementation and the repo builds on
+its own. `manifest.json` there records the biz-kit commit and each file's
+SHA-256; the `.d.ts` files type only what the board uses.
+
+```sh
+npm run vendor:bizkit -- ../biz-kit/apps/task_host/priv/static/app   # update the copies
+node scripts/vendor-bizkit.mjs --check                                # exit 1 on drift
+```
+
+`tests/vendor.test.ts` fails if a copy was edited here, and, when a biz-kit
+checkout sits next to this repo (or `BIZKIT_APP_DIR` points at one), if the
+copies are behind it. Change them in biz-kit, then re-vendor.
+
 ### Same origin
 
-The board uses the task host's sign-in cookie and imports the host's own browser
-modules (`/app/view.js`, `/app/device.js`, `/app/cbor.js`) at runtime, so there
-is one implementation of the feed view, lifecycle steps and signing. That only
-works when the site and the task host share an origin:
+The board uses the task host's sign-in cookie, and the same device key as the
+host's own page (IndexedDB `bizkit`), so a key enrolled there signs here too.
+Both only work when the site and the task host share an origin:
 
-- **Development:** `TASK_HOST_URL=http://127.0.0.1:4001 npm run dev`. Vite proxies `/api`, `/auth` and `/app`.
+- **Development:** `TASK_HOST_URL=http://127.0.0.1:4001 npm run dev`. Vite proxies `/api`, `/auth` and `/app` (the full host page the board links to).
 - **Production:** serve `dist/` and the task host behind one reverse proxy, for example with Caddy:
 
   ```caddy
@@ -69,15 +85,15 @@ The public page (`/`) works on any static host. `/board` needs the proxy.
 | --- | --- |
 | `src/board/model.ts` | Pure board logic: grouping, rows, filters, kanban, status menu |
 | `src/board/host.ts` | The task host adapter: session, projects, feed, signed commands |
+| `src/board/bizkit/` | biz-kit's browser modules, vendored unchanged, with types and a manifest |
+| `scripts/vendor-bizkit.mjs` | Copies them from a biz-kit checkout, or checks for drift |
 | `src/board/ui.ts` | The board's DOM |
 | `src/data/membership.ts`, `src/data/site.ts` | All public-page copy, and every figure it may show |
 | `src/styles/tokens.css` | Shared palette and status colours |
 | `tests/board.test.ts` | Model tests on feed-shaped fixtures |
 | `tests/page.test.ts` | Honesty checks on the built public page |
-| `tests/e2e/` | A mock task host serving biz-kit's real browser modules, and the Playwright run |
-
-The e2e run needs a biz-kit checkout next to this repo, or set `BIZKIT_APP_DIR`
-to `apps/task_host/priv/static/app`.
+| `tests/vendor.test.ts` | The vendored modules are unedited and current |
+| `tests/e2e/` | A mock task host (preparing commands with biz-kit's CBOR) and the Playwright run |
 
 ## Public-page rule
 
