@@ -1,0 +1,14 @@
+---
+import { joinSteps } from "../data/membership";
+---
+<section id="joining" aria-labelledby="joining-h">
+  <h2 id="joining-h">Joining</h2>
+  <ol class="steps">
+    {joinSteps.map((s) => (
+      <li>
+        <h3>{s.title}</h3>
+        <p>{s.body}</p>
+      </li>
+    ))}
+  </ol>
+</section>

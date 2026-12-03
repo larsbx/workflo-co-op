@@ -1,0 +1,17 @@
+{
+  "name": "workflo-co-op",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "astro build && node --test \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "astro": "^7.4.14"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

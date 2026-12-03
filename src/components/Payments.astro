@@ -1,0 +1,24 @@
+---
+import PointList from "./PointList.astro";
+import { contribution, atCost, separateBooks, notYetOffered, notYetNote } from "../data/membership";
+---
+<section id="payments" aria-labelledby="payments-h">
+  <h2 id="payments-h">Membership payments</h2>
+  <div class="grid">
+    <PointList {...contribution} />
+    <PointList {...atCost} />
+    <PointList headline={separateBooks.headline} points={separateBooks.items} note={separateBooks.note} />
+  </div>
+
+  <div id="not-yet">
+    <h3>Not offered</h3>
+    <ul class="not-yet">
+      {notYetOffered.map((i) => (
+        <li data-status="not-offered">
+          <strong>{i.title}</strong> <span>{i.body}</span>
+        </li>
+      ))}
+    </ul>
+    <p class="note">{notYetNote}</p>
+  </div>
+</section>

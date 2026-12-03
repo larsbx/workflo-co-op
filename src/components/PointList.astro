@@ -1,0 +1,10 @@
+---
+// A headed list of plain statements: reused by every payments block.
+interface Props { headline: string; points: readonly string[]; note?: string }
+const { headline, points, note } = Astro.props;
+---
+<article class="card">
+  <h3>{headline}</h3>
+  <ul>{points.map((p) => <li>{p}</li>)}</ul>
+  {note && <p class="note">{note}</p>}
+</article>

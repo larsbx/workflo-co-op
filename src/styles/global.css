@@ -1,0 +1,32 @@
+:root {
+  --ink: #1d2433;
+  --muted: #5a6478;
+  --line: #dfe3ea;
+  --accent: #1f6f5c;
+  --bg: #fbfaf7;
+  --card: #ffffff;
+  color-scheme: light;
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 64rem; padding: 2rem 1.25rem 4rem; background: var(--bg); color: var(--ink); }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; margin: 0.25rem 0 0.5rem; }
+h2 { font-size: 1.6rem; margin: 3rem 0 1rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.3rem; }
+h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+p, li { max-width: 68ch; }
+.brand { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.lede { color: var(--muted); font-size: 1.15rem; margin: 0; }
+.notice { margin: 1.5rem 0 0; padding: 0.9rem 1.1rem; border-left: 4px solid #b7791f; background: #fff8e6; }
+.note { color: var(--muted); font-size: 0.92rem; }
+.steps { list-style: none; counter-reset: step; padding: 0; display: grid; gap: 0.75rem; }
+.steps li { counter-increment: step; position: relative; padding: 0.9rem 1rem 0.9rem 3.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.steps li::before { content: counter(step); position: absolute; left: 1rem; top: 0.9rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; }
+.steps p { margin: 0; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; }
+.card ul { padding-left: 1.1rem; margin: 0; }
+.card li + li { margin-top: 0.45rem; }
+#not-yet { margin-top: 2rem; }
+.not-yet { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.not-yet li { padding: 0.6rem 0.9rem; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+.not-yet strong { color: var(--ink); }

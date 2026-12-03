@@ -1,0 +1,21 @@
+---
+import Base from "../layouts/Base.astro";
+import JoinSteps from "../components/JoinSteps.astro";
+import Payments from "../components/Payments.astro";
+import { launchNotice } from "../data/membership";
+---
+<Base
+  title="Workflo: a producer co-op for businesses"
+  description="How producing businesses join Workflo, and what membership costs."
+>
+  <header>
+    <p class="brand">Workflo</p>
+    <h1>A co-op owned by the businesses that use it</h1>
+    <p class="lede">Shared dispatch, logistics, purchasing and a members' marketplace, all at cost.</p>
+  </header>
+  <aside class="notice" role="note">{launchNotice}</aside>
+  <main>
+    <JoinSteps />
+    <Payments />
+  </main>
+</Base>
